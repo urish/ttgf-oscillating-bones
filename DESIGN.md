@@ -5,6 +5,26 @@ layout is the way it is — the device recipe, the connectivity gotchas we hit, 
 buffer / power / LVS rationale. For how to build, simulate and verify the repo, see
 [`AGENTS.md`](AGENTS.md).
 
+## The ttgf0p3 silicon result
+
+This layout went out on ttgf0p3. On silicon the ring runs (127 MHz), but `ua[0]` shows only a
+~100 mV ripple and **the digital outputs never change**: one SkullFET inverter drives both the
+`ua[0]` pad and the divider clock, it cannot drive the pad and its external load at 127 MHz, so the
+clock never crosses the DFF threshold. The sky130 version (ttsky25a/25b) failed the same way.
+
+The original post-layout sim missed it because it left `ua[0]` unloaded. `make sim` now loads
+every `uo_out` pin (0.5 pF) and `ua[0]` (10 pF), and reproduces the silicon result (typical
+corner):
+
+| Load on `ua[0]` | `ua[0]` swing  | Divider      |
+| --------------- | -------------- | ------------ |
+| none            | 0 .. 3.3 V     | counts       |
+| 2 pF            | 0.03 .. 1.42 V | never clocks |
+| 5 pF            | 0.16 .. 0.73 V | never clocks |
+| 10 pF           | 0.25 .. 0.54 V | never clocks |
+
+## How it is built
+
 The design is a hand-drawn analog macro (a ring of skull-shaped SkullFET transistors) ported at the
 **layout level** from the original IHP sg13g2 version, using the
 [ttgf-analog-template](https://github.com/TinyTapeout/ttgf-analog-template) conventions and the
@@ -62,11 +82,10 @@ low output-enables keep the bidirectional pads in input/high-Z mode).
   (Contact 0.22 / Via 0.26), merging same-type implants (NP.2/PP.2) and clipping them off the
   opposite diffusion (PP.3a), and slotting the skull's wide solid metal (MSLOT.1) — see
   `remap_to_gf180.py` / `scripts/sanitize_gf180.py`.
-- **Post-layout SPICE oscillates and divides.** Extracting the hardened GDS with magic and
-  simulating with the gf180mcuD ngspice models (`make sim`), the 21-stage ring oscillates
-  **rail-to-rail at ~120 MHz**, and the 8-bit std-cell ripple divider produces clean **/2 .. /256**
-  taps: `uo_out[0]=÷2` ~60 MHz up to `uo_out[7]=÷256` ~0.47 MHz; the buffered raw oscillation is
-  on `ua[0]`. The testbench supplies **only VDPWR/VGND and the substrate bias** — it does **not**
+- **Post-layout SPICE oscillates.** Extracting the hardened GDS with magic and simulating with
+  the gf180mcuD ngspice models (`make sim`), the 21-stage ring oscillates **rail-to-rail at
+  ~120 MHz**. The divider only counts while `ua[0]` is unloaded (see the silicon result above).
+  The testbench supplies **only VDPWR/VGND and the substrate bias**: it does **not**
   force any std-cell rail or device well, so the behaviour reflects the *actual* extracted
   connectivity: every pfet body ties to VDPWR through its n-well tap, every std-cell rail is
   strapped to VDPWR/VGND, and the extraction shows **no floating well/rail nets**.
@@ -181,4 +200,6 @@ All schematic-entry and testbench files are retargeted to gf180mcuD:
   SPICE (`make sim`) and netgen LVS (`make lvs`).
 
 The canonical re-simulation is **`make sim`** (`scripts/sim_ring.sh`): it extracts the hardened
-GDS, ties the std-cell wells/substrate, drives 3.3V, and reports osc_out + osc_div_2/4/8.
+GDS, ties only the substrate, drives VDPWR, loads every `uo_out` pin (0.5 pF) and `ua[0]` (10 pF)
+and reports the ring, the net that clocks the divider and every pin. `CORNER`, `TEMP` and `VDD`
+set the process corner, temperature and supply (e.g. `CORNER=ss TEMP=125 VDD=3.0 make sim`).

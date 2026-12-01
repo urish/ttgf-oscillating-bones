@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Plot post-layout simulation waveforms (osc_out + divider taps) to a PNG for the datasheet.
+Plot post-layout simulation waveforms (internal divider clock + divider taps) to a PNG for the datasheet.
 
-Reads an ngspice `wrdata` file (alternating time/value columns) and stacks the traces.
+Reads the `wrdata` file written by scripts/sim_post.py (time/value column pairs) and stacks the traces.
 Usage: plot_wave.py <wave.txt> <out.png>
 """
 import sys
@@ -17,10 +17,10 @@ t = data[:, 0] * 1e9                       # seconds -> ns
 mask = t >= 20.0                           # drop the reset/start-up transient
 
 traces = [
-    ("osc_out\n(ua[0], ~120 MHz)", 1, "#0a6058"),
-    ("osc_div_2\n(uo_out[0])",     3, "#13b0a5"),
-    ("osc_div_4\n(uo_out[1])",     5, "#e8901e"),
-    ("osc_div_8\n(uo_out[2])",     7, "#c44ec4"),
+    ("divider clock\n(~120 MHz)", 3, "#0a6058"),
+    ("osc_div_2\n(uo_out[0])",    5, "#13b0a5"),
+    ("osc_div_4\n(uo_out[1])",    7, "#e8901e"),
+    ("osc_div_8\n(uo_out[2])",    9, "#c44ec4"),
 ]
 
 fig, axes = plt.subplots(len(traces), 1, sharex=True, figsize=(8.5, 5.0))

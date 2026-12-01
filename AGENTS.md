@@ -17,7 +17,7 @@ GDS**, assembled by Python; `src/project.v` is only the black-box pin interface.
 make all          # assemble gds/ + lef/ from gds/ring_gf180.gds (the committed artwork)
 make drc_klayout  # AUTHORITATIVE KLayout FEOL/BEOL/conn sign-off DRC — 0 real violations
 make drc          # magic DRC (weaker quick check: no off-grid / exact-cut / slot checks)
-make sim          # post-layout ngspice: ring frequency + /2../256 divider
+make sim          # post-layout ngspice, loads on uo_out and ua[0] (CORNER, TEMP, VDD)
 make plot         # regenerate docs/layout_sim.png (waveforms)
 make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on any mismatch
 ```

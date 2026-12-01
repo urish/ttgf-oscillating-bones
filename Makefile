@@ -41,12 +41,13 @@ spice/pdk_lib.spice:
 	echo ".include $(PDK_ROOT)/$(PDK)/libs.tech/ngspice/design.ngspice" > $@
 	echo ".lib $(PDK_ROOT)/$(PDK)/libs.tech/ngspice/sm141064.ngspice typical" >> $@
 
-# Post-layout simulation: extract + ngspice, report the oscillation frequency on ua[0].
+# Post-layout simulation: extract + ngspice with loads on every uo_out pin and on ua[0]
+# (CORNER=typical|ss|ff, TEMP, VDD, TSTOP_NS, UO_LOAD, UA_LOAD; see scripts/sim_ring.sh).
 sim: $(TARGET_GDS)
 	bash scripts/sim_ring.sh
 .PHONY: sim
 
-# Post-layout waveform plot for the datasheet (osc_out + /2 /4 /8 taps).
+# Post-layout waveform plot for the datasheet (divider clock + /2 /4 /8 taps).
 docs/layout_sim.png plot: $(TARGET_GDS)
 	bash scripts/sim_plot.sh
 .PHONY: plot

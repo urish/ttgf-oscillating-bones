@@ -36,7 +36,7 @@ print freq_mhz
 .endc
 .end
 
-* NOTE: for the turnkey post-layout re-simulation (extracts the hardened GDS, ties the
-* std-cell wells/substrate, drives 3.3V, and reports osc_out + osc_div_2/4/8 frequencies),
+* NOTE: for the turnkey post-layout re-simulation (extracts the hardened GDS, ties only the
+* substrate, drives 3.3V, loads every uo_out and reports the ring + all eight divider taps),
 * run `make sim` (scripts/sim_ring.sh). This static testbench is the gf180 template; it needs
 * the magic-extracted DUT netlist to have its wells/substrate tied to VDPWR/VGND.

@@ -16,7 +16,7 @@ assembled from it by a pure-Python pipeline (no interactive layout needed):
 make all          # assemble the macro (GDS + LEF) from gds/ring_gf180.gds
 make drc_klayout  # KLayout FEOL/BEOL/conn sign-off DRC (0 real violations)
 make drc          # magic DRC (weaker quick check — no off-grid / exact-cut / slot)
-make sim          # post-layout ngspice: ring + 8-bit /2../256 divider
+make sim          # post-layout ngspice: ring + 8-bit /2../256 divider, loaded uo_out + ua[0]
 make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on any mismatch
 ```
 
