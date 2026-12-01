@@ -42,16 +42,16 @@ the class of bug that hid behind a clean magic DRC once already.)
 
 ## Repo map / build flow
 
-- `gds/ring_gf180.gds` — **the committed source artwork** (the remapped gf180 skull ring); the build
+- `gds/ring_gf180.gds`: **the committed source artwork** (the remapped gf180 skull ring); the build
   starts here. The IHP source was removed post-migration; `make remap IHP_SRC=<ihp.gds>` regenerates
   it via `scripts/remap_to_gf180.py`.
-- `gds/skull_buffer.gds` — the committed single-skull buffer cell (one remapped inverter),
+- `gds/skull_buffer.gds`: the committed single-skull buffer cell (one remapped inverter),
   grid/cut-sanitized via `scripts/sanitize_gf180.py`. It stays **centred at origin** — the macro's
   `BUF_*` pin offsets in `build_gf180_macro.py` depend on that frame, so don't re-centre it.
-- `scripts/build_gf180_macro.py` — assembles the macro: DEF frame + Metal4 pins + left-edge power
+- `scripts/build_gf180_macro.py`: assembles the macro: DEF frame + Metal4 pins + left-edge power
   stripes + placed ring + `add_ua_buffer` (ua[0] buffer) + `add_divider` (8-bit divider); emits the LEF.
-- `scripts/build_divider.py` — the std-cell divider row (`dffrnq_1` + `inv_2` toggle stages, with
-  `filltie`/`endcap` for the well taps).
+- `scripts/build_divider.py`: the std-cell divider row (`dffrnq_1` + `inv_2` toggle + `buf_2`
+  output per stage, with `filltie`/`endcap` for the well taps).
 - helpers: `scripts/{remap_to_gf180,sanitize_gf180,render_layout,plot_wave,gen_lvs_source}.py`,
   `scripts/{sim_ring,sim_plot,run_lvs}.sh`, `scripts/extract_{sim,lvs}.tcl`.
 

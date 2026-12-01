@@ -240,8 +240,7 @@ def add_divider(lib, top, pins, cx, cy, H, osc_xy):
     PW = 0.6                                     # power strap width (50% wider than the old 0.4um)
     # inter-cell filltie columns (clear of the DFF Q risers), mirrored; tap the two LEFTMOST ones
     # so the straps to the left-edge stripes stay short.
-    ties = [DX0 + W - (BD.CAP_W + BD.DFF_W + BD.TIE_W + BD.INV_W + BD.TIE_W / 2
-            + j * (BD.DFF_W + 2 * BD.TIE_W + BD.INV_W)) for j in range(N)]
+    ties = [DX0 + W - t for t in dp["_filltie_x"]]
 
     # --- power: VSS rail -> VGND stripe, VDD rail -> VDPWR stripe (both on the left edge). Tap VDD
     # at the LEFTMOST filltie (ties[-1]) so its M3 strap (run at the row's TOP rail, y=rail_vdd) sits

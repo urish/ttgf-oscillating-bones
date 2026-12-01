@@ -2,12 +2,12 @@
 """
 Generate a structural *source* SPICE netlist of the intended circuit for netgen LVS:
 a 21-stage ring of CMOS inverters (the SkullFETs, as nfet_03v3/pfet_03v3) whose output drives a
-22nd inverter (the ua[0] buffer) and an 8-stage std-cell ripple divider (dffrnq_1 + inv_2) whose
-taps are uo_out[0..7] = /2 .. /256.
+22nd inverter (the ua[0] buffer) and an 8-stage std-cell ripple divider (dffrnq_1 + inv_2 per
+stage); each stage's Q drives a buf_2 whose output is uo_out[j] (/2 .. /256).
 
 This is the "schematic" side of LVS; the "layout" side is the magic extraction of the GDS.
 Device sizes match the remapped SkullFET (W=5.87u, L=0.58u).  The std cells are referenced as
-subcircuits (netgen reads their definitions from the PDK spice via the netgen setup).
+subcircuits; run_lvs.sh includes their PDK definitions.
 
 Usage: gen_lvs_source.py <out.spice>
 """
@@ -35,15 +35,16 @@ def main(out):
     s.append(f"Mbp ua[0] {osc} VDPWR VDPWR pfet_03v3 W={W} L={L}")
     s.append(f"Mbn ua[0] {osc} VGND VGND nfet_03v3 W={W} L={L}")
     # 8-stage toggle-DFF ripple divider clocked by ua[0] (the buffered node the clock taps),
-    # reset by rst_n. Stage j (/2^(j+1)) -> uo_out[j]  (LSB-first: uo_out[0]=/2 .. uo_out[7]=/256).
-    # Port orders follow the PDK subckts:
-    #   dffrnq_1: D RN CLK Q VDD VNW VPW VSS;  inv_2: I ZN VDD VNW VPW VSS
+    # reset by rst_n. Stage j (/2^(j+1)) -> buf_2 -> uo_out[j]
+    # (LSB-first: uo_out[0]=/2 .. uo_out[7]=/256). Port orders follow the PDK subckts:
+    #   dffrnq_1: D RN CLK Q VDD VNW VPW VSS;  inv_2: I ZN VDD VNW VPW VSS;  buf_2: I Z VDD VNW VPW VSS
     sc = "gf180mcu_fd_sc_mcu7t5v0__"
     prev = "ua[0]"
     for i in range(8):
-        q, qb = f"uo_out[{i}]", f"qb{i}"
+        q, qb = f"q{i}", f"qb{i}"
         s.append(f"Xdff{i} {qb} rst_n {prev} {q} VDPWR VDPWR VGND VGND {sc}dffrnq_1")
         s.append(f"Xinv{i} {q} {qb} VDPWR VDPWR VGND VGND {sc}inv_2")
+        s.append(f"Xbuf{i} {q} uo_out[{i}] VDPWR VDPWR VGND VGND {sc}buf_2")
         prev = q
     # unused outputs tied low: extract_lvs.tcl keeps each as a 0-ohm resistor to the net it is on
     for b in ("uio_out", "uio_oe"):

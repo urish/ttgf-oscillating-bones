@@ -116,8 +116,11 @@ but is the weaker check.
 ## The 8-bit /2../256 divider (`scripts/build_divider.py`)
 
 The divider is an **8-stage** ripple counter of `gf180mcu_fd_sc_mcu7t5v0` std cells: each /2 stage
-is a **`dffrnq_1`** DFF + an **`inv_2`** wired as a toggle FF (D = ~Q, since gf180 DFFs have no QN).
-The cells are abutted into a continuous row with **`filltie`** cells between every cell and
+is a **`dffrnq_1`** DFF + an **`inv_2`** wired as a toggle FF (D = ~Q, since gf180 DFFs have no QN),
+plus a **`buf_2`** that drives the stage's `uo_out` pin (Q -> `buf_2` input on the same M2 channel
+that carries Q to the next stage's CLK). Without the buffers, the pin load sat on the counter's own
+ripple clock: with 0.5 pF per pin the /4 stage miscounted in the ss corner (20.2 MHz instead of
+25.3 MHz). The cells are abutted into a continuous row with **`filltie`** cells between every cell and
 **`endcap`** cells at the ends — these tie Nwell→VDD and Pwell→VSS (the std cells expose VNW/VPW
 only as well layers, so without these taps the wells float and the cells don't work).
 
@@ -171,11 +174,11 @@ structural source netlist (`scripts/gen_lvs_source.py`). Transistors are compare
 devices on both sides, so their W/L are checked, and the PDK std-cell netlist is included so the
 cells compare by pin name. The unused outputs `uio_out[7:0]`/`uio_oe[7:0]` are tied to VGND in the
 layout; the extraction keeps each tie as a 0-ohm resistor and the source declares the same ties, so
-a tie to the wrong rail fails. Result: **circuits match uniquely** (76 = 76 devices:
-`nfet_03v3 (22)`, `pfet_03v3 (22)`, 8× `dffrnq_1`, 8× `inv_2`, 16 ties): 21 ring inverters + the
-`ua[0]` buffer give the 22 nfet/22 pfet, and the 8-stage divider gives the 8 DFF + 8 inverter
-toggles. `make lvs` fails on any mismatch, including W/L property errors (which netgen's final line
-does not report).
+a tie to the wrong rail fails. Result: **circuits match uniquely** (84 = 84 devices:
+`nfet_03v3 (22)`, `pfet_03v3 (22)`, 8× `dffrnq_1`, 8× `inv_2`, 8× `buf_2`, 16 ties): 21 ring
+inverters + the `ua[0]` buffer give the 22 nfet/22 pfet, and each of the 8 stages is a DFF, a
+toggle inverter and an output buffer. `make lvs` fails on any mismatch, including W/L property
+errors (which netgen's final line does not report).
 
 **Well/body connectivity — verified, nothing floats.** Every pfet body ties to VDPWR through the
 skull inverter's n-well tap (preserved by the pSD-based implant regeneration above), the nfet
