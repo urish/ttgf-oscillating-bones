@@ -1,20 +1,19 @@
 # Design notes
 
-How **Oscillating Bones** is built on **gf180mcuD** (for the **ttgf0p3** shuttle), and *why* the
+How **Oscillating Bones** is built on **gf180mcuD** (for the **ttgf26c** shuttle), and *why* the
 layout is the way it is — the device recipe, the connectivity gotchas we hit, and the divider /
 buffer / power / LVS rationale. For how to build, simulate and verify the repo, see
 [`AGENTS.md`](AGENTS.md).
 
 ## The ttgf0p3 silicon result
 
-This layout went out on ttgf0p3. On silicon the ring runs (127 MHz), but `ua[0]` shows only a
+On ttgf0p3 silicon the ring runs (127 MHz), but `ua[0]` shows only a
 ~100 mV ripple and **the digital outputs never change**: one SkullFET inverter drives both the
 `ua[0]` pad and the divider clock, it cannot drive the pad and its external load at 127 MHz, so the
 clock never crosses the DFF threshold. The sky130 version (ttsky25a/25b) failed the same way.
 
-The original post-layout sim missed it because it left `ua[0]` unloaded. `make sim` now loads
-every `uo_out` pin (0.5 pF) and `ua[0]` (10 pF), and reproduces the silicon result (typical
-corner):
+The original post-layout sim missed it because it left `ua[0]` unloaded. With pad-like loads on
+`ua[0]`, `make sim` reproduces the silicon result on the ttgf0p3 layout (typical corner):
 
 | Load on `ua[0]` | `ua[0]` swing  | Divider      |
 | --------------- | -------------- | ------------ |
@@ -22,6 +21,15 @@ corner):
 | 2 pF            | 0.03 .. 1.42 V | never clocks |
 | 5 pF            | 0.16 .. 0.73 V | never clocks |
 | 10 pF           | 0.25 .. 0.54 V | never clocks |
+
+## The fix
+
+The ring now drives one SkullFET clock buffer whose output is an internal net: it clocks the
+divider and feeds a second SkullFET that drives `ua[0]` and nothing else, the same arrangement as
+the sky130 fix. Whatever loads `ua[0]` cannot reach the divider. `ua[0]` itself is still driven by
+one SkullFET, so with a real pad and probe on it expect a small ripple (~0.3 V simulated into
+10 pF, ~0.1 V measured on ttgf0p3) at the ring frequency, not a full swing. A digital-only variant
+without `ua[0]` is on the `digital-only` branch.
 
 ## How it is built
 
@@ -82,10 +90,13 @@ low output-enables keep the bidirectional pads in input/high-Z mode).
   (Contact 0.22 / Via 0.26), merging same-type implants (NP.2/PP.2) and clipping them off the
   opposite diffusion (PP.3a), and slotting the skull's wide solid metal (MSLOT.1) — see
   `remap_to_gf180.py` / `scripts/sanitize_gf180.py`.
-- **Post-layout SPICE oscillates.** Extracting the hardened GDS with magic and simulating with
-  the gf180mcuD ngspice models (`make sim`), the 21-stage ring oscillates **rail-to-rail at
-  ~120 MHz**. The divider only counts while `ua[0]` is unloaded (see the silicon result above).
-  The testbench supplies **only VDPWR/VGND and the substrate bias**: it does **not**
+- **Post-layout SPICE oscillates and divides.** Extracting the hardened GDS with magic and
+  simulating with the gf180mcuD ngspice models (`make sim`: 0.5 pF on every `uo_out` pin, 10 pF
+  on `ua[0]`), the 21-stage ring oscillates **rail-to-rail at ~120 MHz** (73 MHz at
+  ss/125 °C/3.0 V to 181 MHz at ff/-40 °C/3.6 V; 127 MHz measured on ttgf0p3 silicon), the
+  internal divider clock swings rail-to-rail at every corner, and the divider produces exact
+  **/2 .. /256** taps (`uo_out[0]=÷2` ~60 MHz up to `uo_out[7]=÷256` ~0.47 MHz). `ua[0]` swings rail-to-rail unloaded and ~0.3 V into 10 pF. The
+  testbench supplies **only VDPWR/VGND and the substrate bias**: it does **not**
   force any std-cell rail or device well, so the behaviour reflects the *actual* extracted
   connectivity: every pfet body ties to VDPWR through its n-well tap, every std-cell rail is
   strapped to VDPWR/VGND, and the extraction shows **no floating well/rail nets**.
@@ -93,7 +104,7 @@ low output-enables keep the bidirectional pads in input/high-Z mode).
   KLayout Checks, Boundary check, Layer check, Cell name check, Power pin check, Analog pin check,
   Pin check.
 - **Verilog syntax check** passes (yosys).
-- Config migrated: `info.yaml`, workflows (`@ttgf26a`, `pdk: gf180mcuD`), `src/project.v`, `Makefile`.
+- Config: `info.yaml`, workflows (`@ttgf26c`, `pdk: gf180mcuD`), `src/project.v`, `Makefile`.
 
 Two key fixes were needed to get the post-layout netlist to oscillate: (a) the inverter cells
 carried decorative power-ring stubs on the upper metals that, after the 7→4 metal collapse, shorted
@@ -141,11 +152,11 @@ jog is placed on a higher track, so no flop riser ever climbs through a jog. (Fo
 `uo_out[0]`'s jog sits *above* `uo_out[1]`/`[2]`'s.) The one obstacle a track order can't move is the
 VDD strap — so VDD is tapped at the leftmost filltie, keeping its strap clear of every flop. The
 mirror also frees the right
-edge: the clock rises up it from the buffered `ua[0]` node and lands on the (now right-hand) CLK pin
+edge: the clock rises up it from the clock buffer's output and lands on the (now right-hand) CLK pin
 directly — CLK and the reset `RN` both sit in the **clear channel just below the row** (between the
 row at y≈300 and the ring top at y≈293), so the clock jogs across there and never excursions above
-the row (no left-edge detour, no Metal3 dip). `osc_out` is no longer on a `uo_out` pin (the raw
-oscillation is on `ua[0]`). The divider's VDD/VSS rails are
+the row (no left-edge detour, no Metal3 dip). The oscillation is on `ua[0]` (as the inverted
+internal clock), not on a `uo_out` pin. The divider's VDD/VSS rails are
 strapped to VDPWR/VGND on filltie columns (straps widened to 0.6 µm, 2-cut vias — cheap EM/IR
 margin). **Watch the strap far-end:** it must use the *die* width (`2*cx`), not the local divider
 width — an early version computed `VDPWR_X` from the divider width and the strap stopped in empty
@@ -154,18 +165,30 @@ space, leaving the std-cell rails floating (only the testbench's old force-tie h
 Post-layout SPICE confirms **/2 .. /256** (≈60 / 30 / 15 / 7.5 / 3.7 / 1.9 / 0.94 / 0.47 MHz from
 the ≈120 MHz ring).
 
-## The ua[0] output buffer (`add_ua_buffer`)
+## The two SkullFET buffers (`add_buffers`)
 
-`ua[0]` is driven through **one more SkullFET inverter** (a 3.3V device — the same as the ring,
-recovered by remapping the original `skullfet_inverter` cell, committed as `gds/skull_buffer.gds`)
-placed in the clear bottom strip and powered from the left stripes along the bottom edge:
-ring OSC → buffer → `ua[0]` (and the divider clock, which taps the buffered node). This isolates
-the ring from any external load on `ua[0]`. Measured (swept cap on `ua[0]`): **without** the buffer
-the ring frequency drops **−28 % at 1 pF, −62 % at 10 pF** (loading the OSC node directly distorts
-the very oscillation you're observing); **with** it the ring stays at ~120 MHz across 0→10 pF. The
-buffer's own output swing still falls under heavy load (a single inverter), but the ring — and the
-frequency you read — is protected; the low divider taps remain the clean amplitude observation
-points.
+Two more SkullFET inverters (3.3V devices, the same as the ring, recovered by remapping the
+original `skullfet_inverter` cell, committed as `gds/skull_buffer.gds`) sit **in series**:
+
+```
+ring OSC -> clock buffer -> internal clock -+-> divider CLK
+                                            `-> ua[0] buffer -> ua[0]
+```
+
+Both sit in **one column right of the ring** (x = 331.7), the `ua[0]` buffer at y = 15 and the
+clock buffer straight above it at y = 50. The column is placed so the `ua[0]` buffer's output is
+directly above the `ua[0]` pin: the pad connection is a straight drop.
+
+- **Power** comes along the bottom edge on M3 straps from the left stripes to the `ua[0]` buffer,
+  then up two M4 risers just left of the column to the clock buffer.
+- **Signals** stay right of the column (both inputs are on the cells' right side). The OSC run comes
+  down beside the ring, crosses under the power risers on M3 at y = 30 (between the two buffers) and
+  climbs into the clock buffer's input. The clock leaves over the top of its buffer to a single riser
+  at the right edge (x = 343.2): up to the divider CLK, and down into the `ua[0]` buffer's input.
+  `ua[0]` therefore carries the clock, inverted.
+
+The ring sees one gate, as on ttgf0p3. Without a buffer, a load on the OSC node itself drops the
+ring frequency (−28 % at 1 pF, −62 % at 10 pF).
 
 ## LVS (`make lvs`)
 
@@ -174,10 +197,10 @@ structural source netlist (`scripts/gen_lvs_source.py`). Transistors are compare
 devices on both sides, so their W/L are checked, and the PDK std-cell netlist is included so the
 cells compare by pin name. The unused outputs `uio_out[7:0]`/`uio_oe[7:0]` are tied to VGND in the
 layout; the extraction keeps each tie as a 0-ohm resistor and the source declares the same ties, so
-a tie to the wrong rail fails. Result: **circuits match uniquely** (84 = 84 devices:
-`nfet_03v3 (22)`, `pfet_03v3 (22)`, 8× `dffrnq_1`, 8× `inv_2`, 8× `buf_2`, 16 ties): 21 ring
-inverters + the `ua[0]` buffer give the 22 nfet/22 pfet, and each of the 8 stages is a DFF, a
-toggle inverter and an output buffer. `make lvs` fails on any mismatch, including W/L property
+a tie to the wrong rail fails. Result: **circuits match uniquely** (86 = 86 devices:
+`nfet_03v3 (23)`, `pfet_03v3 (23)`, 8× `dffrnq_1`, 8× `inv_2`, 8× `buf_2`, 16 ties): 21 ring
+inverters + the clock and `ua[0]` buffers give the 23 nfet/23 pfet, and each of the 8 stages is a
+DFF, a toggle inverter and an output buffer. `make lvs` fails on any mismatch, including W/L property
 errors (which netgen's final line does not report).
 
 **Well/body connectivity — verified, nothing floats.** Every pfet body ties to VDPWR through the

@@ -19,7 +19,7 @@ all: $(TARGET_GDS) $(TARGET_LEF)
 .PHONY: all
 
 # Assemble the full macro (GDS + LEF) from the committed gf180 ring: DEF frame + pins + power
-# stripes + placed ring + std-cell /2/4/8 divider.
+# stripes + placed ring + SkullFET clock buffer -> SkullFET ua[0] driver + std-cell /2../256 divider.
 $(TARGET_GDS) $(TARGET_LEF): $(RING_GDS) gds/skull_buffer.gds scripts/build_gf180_macro.py scripts/build_divider.py $(DEF)
 	python3 scripts/build_gf180_macro.py $(RING_GDS) $(DEF) $(TARGET_GDS)
 

@@ -3,7 +3,9 @@
 # Oscillating Bones for Tiny Tapeout (gf180mcu)
 
 A stylish ring oscillator built from skull-shaped **SkullFET** transistors — the **gf180mcu**
-(GlobalFoundries 180nm) port of the design, for the ttgf0p3 experimental shuttle.
+(GlobalFoundries 180nm) port of the design, for the ttgf26c shuttle. The raw oscillation is on
+`ua[0]` and the divider taps on `uo_out[0..7]`; each has its own buffer, so loading `ua[0]` can no
+longer stop the divider as it did on ttgf0p3 (see `DESIGN.md`).
 
 - [Read the documentation for project](docs/info.md)
 
@@ -21,8 +23,9 @@ make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on a
 ```
 
 - `scripts/build_gf180_macro.py` — assembles the full `tt_um_oscillating_bones` macro from the
-  TT analog DEF frame (pins + power stripes) with the skull ring placed in the centre and a gf180
-  std-cell 8-bit /2../256 divider (`scripts/build_divider.py`), and emits the matching LEF.
+  TT analog DEF frame (pins + power stripes) with the skull ring placed in the centre, a
+  SkullFET clock buffer feeding a SkullFET `ua[0]` driver and a gf180 std-cell 8-bit /2../256
+  divider (`scripts/build_divider.py`), and emits the matching LEF.
 - `scripts/render_layout.py` — renders the GDS to a PNG.
 - `scripts/sanitize_gf180.py` — grid-snap + exact-cut + implant-merge sign-off pass for an
   already-remapped gf180 cell; used to produce `gds/skull_buffer.gds` from the hand-built

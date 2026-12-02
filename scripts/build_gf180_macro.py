@@ -2,11 +2,11 @@
 """
 Assemble the full gf180mcuD macro `tt_um_oscillating_bones` for Tiny Tapeout.
 
-Frame comes from the TT analog template DEF (die outline + Metal4 signal-pin
-positions); the DRC-clean remapped SkullFET ring (scripts/remap_to_gf180.py) is
-placed in the centre; VGND/VDPWR Metal4 power stripes are added (matching the
-official magic_init_project.tcl convention) and connected to the ring's two
-concentric power rings; the analog output ua[0] is tapped to the ring.
+Frame comes from the TT analog 1x2 template DEF (die outline + Metal4 signal-pin
+positions); the DRC-clean remapped SkullFET ring (scripts/remap_to_gf180.py) is placed
+in the centre; VGND/VDPWR Metal4 power stripes are added and connected to the ring's two
+concentric power rings; the ring drives a SkullFET clock buffer whose output clocks the
+std-cell divider on uo_out[0..7] and a second SkullFET that drives ua[0].
 
 This produces gds/tt_um_oscillating_bones.gds.  The LEF and SPICE are then written
 by magic (see Makefile).
@@ -149,34 +149,73 @@ BUF_VGND = (-4.46, 8.70)    # VGND pad (Metal3)
 BUF_VDPWR = (-4.39, -8.45)  # VDPWR pad (Metal3)
 
 
-def add_ua_buffer(lib, top, pins, osc_xy):
-    """Place a SkullFET inverter as the ua[0] output buffer in the clear bottom strip and wire it:
-    ring OSC -> A; Y -> ua[0] pin (which the divider clock also taps). Powered from the left
-    stripes along the bottom edge. A 3.3V SkullFET (same device as the ring) decouples the ring
-    from any external load on ua[0]. Returns the point where the divider's clock route starts."""
+# Buffer column, right of the ring: both SkullFET buffers share one x and stack vertically. The
+# column sits so the UA buffer's Y is straight above the ua[0] pin (x = 327.32).
+BUF_COL_X = 327.32 - BUF_Y[0]            # column centre (331.71)
+UA_BUF_Y, CLK_BUF_Y = 15.0, 50.0         # buffer centres
+VGND_RISER_X, VDPWR_RISER_X = BUF_COL_X - 12.0, BUF_COL_X - 14.0   # M4 power risers, left of it
+OSC_RUN_Y = 30.0                         # OSC: M3 run between the buffers...
+OSC_RISER_X = BUF_COL_X + 8.0            # ...and M4 climb right of them
+CLK_RISER_X = BUF_COL_X + 11.5           # the clock riser, right of everything (3.2 um from the edge)
+
+
+def add_buffers(lib, top, pins, osc_xy):
+    """Two SkullFET inverters in series, as in the sky130 version, in one column right of the ring:
+
+      CLK buffer (BUF_COL_X, CLK_BUF_Y): ring OSC -> A; Y -> internal clock net -> divider CLK and
+                 the UA buffer's input. No pin.
+      UA buffer  (BUF_COL_X, UA_BUF_Y):  internal clock -> A; Y -> ua[0] pin. This node drives the
+                 pad and nothing else.
+
+    Whatever loads ua[0] cannot reach the divider (DESIGN.md), and the ring sees one gate. ua[0]
+    carries the inverted clock.
+
+    Power comes from the bottom M3 straps (the UA buffer's) up two M4 risers left of the column.
+    Signals stay right of the column (A pins are on the right); the only crossings are the OSC M3
+    run under the power risers and the clock over the CLK buffer (M4 over a cell with no M4 there).
+    Returns the point on the clock riser where the divider's clock route starts."""
     buf = gdstk.read_gds(SKULL_BUFFER_GDS).cells[0]
     lib.add(buf)
-    BX, BY = 300.0, 15.0
-    top.add(gdstk.Reference(buf, (BX, BY)))
-    A = (BX + BUF_A[0], BY + BUF_A[1])
-    Y = (BX + BUF_Y[0], BY + BUF_Y[1])
-    vg = (BX + BUF_VGND[0], BY + BUF_VGND[1])
-    vd = (BX + BUF_VDPWR[0], BY + BUF_VDPWR[1])
+
+    def place(by):
+        top.add(gdstk.Reference(buf, (BUF_COL_X, by)))
+        return {k: (BUF_COL_X + o[0], by + o[1]) for k, o in
+                (("A", BUF_A), ("Y", BUF_Y), ("VGND", BUF_VGND), ("VDPWR", BUF_VDPWR))}
+
+    ua_buf, clk_buf = place(UA_BUF_Y), place(CLK_BUF_Y)
+    ox, oy = osc_xy
+    VGND_X, VDPWR_X = VGND_SX + STRIPE_W / 2, VDPWR_SX + STRIPE_W / 2
+
+    # --- power: bottom straps from the left stripes to the UA buffer; M4 risers up to the CLK buffer
+    for x, net in ((VGND_X, "VGND"), (VDPWR_X, "VDPWR")):
+        _wire(top, [ua_buf[net], (x, ua_buf[net][1])], w=1.0, layer=M3)
+        via_m4_m3(top, x, ua_buf[net][1])
+    for x, net in ((VGND_RISER_X, "VGND"), (VDPWR_RISER_X, "VDPWR")):
+        via_m4_m3(top, x, ua_buf[net][1])
+        _wire(top, [(x, ua_buf[net][1]), (x, clk_buf[net][1])], w=0.6, layer=M4)
+        via_m4_m3(top, x, clk_buf[net][1])
+        _wire(top, [(x, clk_buf[net][1]), clk_buf[net]], w=1.0, layer=M3)
+
+    # --- ring OSC -> CLK buffer A: down beside the ring, M3 between the buffers, up into A from the right
+    _wire(top, [(ox, oy), (ox, OSC_RUN_Y)], w=0.4, layer=M4)
+    _via(top, ox, OSC_RUN_Y, [M3, M4])
+    _wire(top, [(ox, OSC_RUN_Y), (OSC_RISER_X, OSC_RUN_Y)], w=0.4, layer=M3)
+    _via(top, OSC_RISER_X, OSC_RUN_Y, [M3, M4])
+    _wire(top, [(OSC_RISER_X, OSC_RUN_Y), (OSC_RISER_X, clk_buf["A"][1]), clk_buf["A"]], w=0.4, layer=M4)
+    _via(top, *clk_buf["A"], [M2, M3, M4])          # A already has a Metal2 pad
+
+    # --- clock: CLK buffer Y up over its own buffer to the riser; the riser's foot feeds the UA buffer
+    top_y = CLK_BUF_Y + 13.0
+    _wire(top, [clk_buf["Y"], (clk_buf["Y"][0], top_y), (CLK_RISER_X, top_y)], w=0.4, layer=M4)
+    _wire(top, [(CLK_RISER_X, top_y), (CLK_RISER_X, ua_buf["A"][1]), ua_buf["A"]], w=0.4, layer=M4)
+    _via(top, *ua_buf["A"], [M2, M3, M4])
+
+    # --- UA buffer Y -> ua[0] pin, straight down
     ua0 = next(r for (n, d, r) in pins if n == "ua[0]")
     ua0_cx = (ua0[0] + ua0[2]) / 2
-    ox, oy = osc_xy
-
-    # OSC -> A: down beside the ring, over the TOP of the buffer, then down into A (A and Y are at
-    # the same y, so approach A from above to avoid crossing the Y output).
-    _wire(top, [(ox, oy), (ox, BY + 13.0), (A[0], BY + 13.0), A], w=0.4, layer=M4)
-    _via(top, *A, [M2, M3, M4])      # A already has a Metal2 pad; just via M2->M4
-    # Y -> ua[0]: out the bottom of the buffer, across to the ua[0] pin
-    _wire(top, [Y, (Y[0], BY - 12.0), (ua0_cx, BY - 12.0), (ua0_cx, 0.5)], w=0.4, layer=M4)
-    # power: M3 straps along the clear bottom edge to the left stripes (pads are Metal3)
-    VGND_X, VDPWR_X = VGND_SX + STRIPE_W / 2, VDPWR_SX + STRIPE_W / 2
-    _wire(top, [vg, (VGND_X, vg[1])], w=1.0, layer=M3); via_m4_m3(top, VGND_X, vg[1])
-    _wire(top, [vd, (VDPWR_X, vd[1])], w=1.0, layer=M3); via_m4_m3(top, VDPWR_X, vd[1])
-    return (ua0_cx, 0.5)
+    assert abs(ua_buf["Y"][0] - ua0_cx) < 1e-6
+    _wire(top, [ua_buf["Y"], (ua0_cx, 0.5)], w=0.4, layer=M4)
+    return (CLK_RISER_X, top_y)
 
 
 def tie_unused_low(top, pins, H):
@@ -398,12 +437,10 @@ def build(ring_gds, def_path, out_gds):
             top.add(gdstk.rectangle((x2, py - 0.6), (px, py + 0.6), layer=M4[0], datatype=M4[1]))
         via_m4_m3(top, px, py)
 
-    # --- analog output ua[0] = osc_out: the ring OSC node drives a SkullFET inverter BUFFER
-    # whose output feeds ua[0] (and, via the ua[0] pin, the divider clock). The buffer isolates
-    # the ring from any external load on ua[0] -- a few pF directly on the OSC node otherwise drops
-    # the ring frequency 25-60% (see DESIGN.md). The ring only sees the buffer's gate.
+    # --- the ring OSC node drives a SkullFET clock buffer; the clock drives the divider and a
+    # second SkullFET that drives ua[0]. The pad never loads the clock (see DESIGN.md for why).
     osc_xy = next((lb.origin[0] + cx, lb.origin[1] + cy) for lb in ring.labels if lb.text == "OSC")
-    clk_tap = add_ua_buffer(lib, top, pins, osc_xy)
+    clk_tap = add_buffers(lib, top, pins, osc_xy)
 
     # === 8-bit /2../256 divider (uo_out[0..7]) ===
     add_divider(lib, top, pins, cx, cy, H, clk_tap)

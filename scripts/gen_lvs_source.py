@@ -2,8 +2,9 @@
 """
 Generate a structural *source* SPICE netlist of the intended circuit for netgen LVS:
 a 21-stage ring of CMOS inverters (the SkullFETs, as nfet_03v3/pfet_03v3) whose output drives a
-22nd inverter (the ua[0] buffer) and an 8-stage std-cell ripple divider (dffrnq_1 + inv_2 per
-stage); each stage's Q drives a buf_2 whose output is uo_out[j] (/2 .. /256).
+22nd inverter (the internal clock buffer); the clock drives a 23rd inverter (the ua[0] driver)
+and an 8-stage std-cell ripple divider (dffrnq_1 + inv_2 per stage); each stage's Q drives a
+buf_2 whose output is uo_out[j] (/2 .. /256).
 
 This is the "schematic" side of LVS; the "layout" side is the magic extraction of the GDS.
 Device sizes match the remapped SkullFET (W=5.87u, L=0.58u).  The std cells are referenced as
@@ -31,15 +32,17 @@ def main(out):
         s.append(f"Mp{i} {y} {a} VDPWR VDPWR pfet_03v3 W={W} L={L}")
         s.append(f"Mn{i} {y} {a} VGND VGND nfet_03v3 W={W} L={L}")
     osc = "n0"                                   # the tapped oscillator node
-    # ua[0] output buffer: one SkullFET inverter, ring OSC -> ua[0]
-    s.append(f"Mbp ua[0] {osc} VDPWR VDPWR pfet_03v3 W={W} L={L}")
-    s.append(f"Mbn ua[0] {osc} VGND VGND nfet_03v3 W={W} L={L}")
-    # 8-stage toggle-DFF ripple divider clocked by ua[0] (the buffered node the clock taps),
-    # reset by rst_n. Stage j (/2^(j+1)) -> buf_2 -> uo_out[j]
+    # clock buffer: one SkullFET inverter, ring OSC -> internal clock (no pin)
+    s.append(f"Mbp clk_int {osc} VDPWR VDPWR pfet_03v3 W={W} L={L}")
+    s.append(f"Mbn clk_int {osc} VGND VGND nfet_03v3 W={W} L={L}")
+    # ua[0] driver: one SkullFET inverter, internal clock -> ua[0] (drives nothing else)
+    s.append(f"Mup ua[0] clk_int VDPWR VDPWR pfet_03v3 W={W} L={L}")
+    s.append(f"Mun ua[0] clk_int VGND VGND nfet_03v3 W={W} L={L}")
+    # 8-stage toggle-DFF ripple divider, reset by rst_n. Stage j (/2^(j+1)) -> buf_2 -> uo_out[j]
     # (LSB-first: uo_out[0]=/2 .. uo_out[7]=/256). Port orders follow the PDK subckts:
     #   dffrnq_1: D RN CLK Q VDD VNW VPW VSS;  inv_2: I ZN VDD VNW VPW VSS;  buf_2: I Z VDD VNW VPW VSS
     sc = "gf180mcu_fd_sc_mcu7t5v0__"
-    prev = "ua[0]"
+    prev = "clk_int"
     for i in range(8):
         q, qb = f"q{i}", f"qb{i}"
         s.append(f"Xdff{i} {qb} rst_n {prev} {q} VDPWR VDPWR VGND VGND {sc}dffrnq_1")

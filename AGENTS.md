@@ -6,10 +6,11 @@ For *why* the layout is the way it is (device recipe, gotchas, design rationale)
 
 ## What this is
 
-A hand-drawn **custom-GDS** analog macro: a 21-stage SkullFET ring oscillator (~120 MHz) → a
-SkullFET inverter buffering the raw oscillation onto `ua[0]` (`osc_out`), plus an 8-bit std-cell
-ripple divider on `uo_out[0..7]` (= /2 .. /256, LSB-first). The real circuit is the **committed
-GDS**, assembled by Python; `src/project.v` is only the black-box pin interface.
+A hand-drawn **custom-GDS** analog macro: a 21-stage SkullFET ring oscillator (~120 MHz) driving
+a SkullFET clock buffer; the clock drives a second SkullFET onto `ua[0]` (`osc_out`) and an 8-bit
+std-cell ripple divider whose stages drive `uo_out[0..7]` (= /2 .. /256, LSB-first) through
+`buf_2` cells. The real circuit is the **committed GDS**, assembled by Python; `src/project.v` is
+only the black-box pin interface.
 
 ## Build & verify
 
@@ -49,7 +50,7 @@ the class of bug that hid behind a clean magic DRC once already.)
   grid/cut-sanitized via `scripts/sanitize_gf180.py`. It stays **centred at origin** — the macro's
   `BUF_*` pin offsets in `build_gf180_macro.py` depend on that frame, so don't re-centre it.
 - `scripts/build_gf180_macro.py`: assembles the macro: DEF frame + Metal4 pins + left-edge power
-  stripes + placed ring + `add_ua_buffer` (ua[0] buffer) + `add_divider` (8-bit divider); emits the LEF.
+  stripes + placed ring + `add_buffers` (`ua[0]` + clock buffers) + `add_divider` (8-bit divider); emits the LEF.
 - `scripts/build_divider.py`: the std-cell divider row (`dffrnq_1` + `inv_2` toggle + `buf_2`
   output per stage, with `filltie`/`endcap` for the well taps).
 - helpers: `scripts/{remap_to_gf180,sanitize_gf180,render_layout,plot_wave,gen_lvs_source}.py`,
@@ -62,11 +63,15 @@ the class of bug that hid behind a clean magic DRC once already.)
   breaks the sim instead of being masked. (A force-tie once hid a disconnected divider VDD rail and
   floating n-wells.) After a layout change, the raw extraction must contain **no** `.VDD/.VSS/.VNW/
   .VPW` or floating `w_*` well nets.
-- **Routing discipline** (`add_divider`, `add_ua_buffer`): Metal3 = horizontal tracks (unique y per
+- **No node that drives a pin may be part of the oscillator or the counter.** The ttgf0p3 version
+  clocked the divider from the node that drove `ua[0]`; the pad load collapsed it and the divider
+  never ran on silicon (DESIGN.md). `ua[0]` has its own buffer and the `uo_out` pins are driven only
+  by `buf_2` outputs; keep loads on every `uo_out` and on `ua[0]` in simulation.
+- **Routing discipline** (`add_divider`, `add_buffers`): Metal3 = horizontal tracks (unique y per
   net), Metal4 = vertical risers (unique x). Different-net M3×M4 crossings can't short — keep it so.
   The divider is horizontally mirrored so the ÷2..÷256 stages line up with the pin order: the eight
   output taps fan straight down without crossing, and the clock rises up the free **right** edge from
-  the buffered `ua[0]` node (no left-edge detour, no Metal3 dip).
+  the clock buffer's output (no left-edge detour, no Metal3 dip).
 - **Implant polarity follows the original p-select (pSD), not Nwell membership** (`regen_implants`
   in `remap_to_gf180.py`): keying off Nwell buries the n+ n-well taps and floats the pfet bodies.
 - **Both power stripes sit on the LEFT edge** (VGND leftmost, VDPWR just inside), spanning ~97 % of
