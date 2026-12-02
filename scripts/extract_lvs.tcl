@@ -9,5 +9,8 @@ load $top_module
 select top cell
 extract all
 ext2spice lvs
+# keep each port that is shorted to another (the tied-low unused outputs) as a 0-ohm resistor, so
+# LVS can check which net it is tied to
+ext2spice short resistor
 ext2spice -o $output_file
 quit -noprompt

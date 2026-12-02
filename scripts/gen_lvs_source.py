@@ -18,7 +18,7 @@ W, L = "5.87u", "0.58u"
 
 
 def main(out):
-    # full top-level pin list (must match the layout / DEF). Unused pins are declared but float.
+    # full top-level pin list (must match the layout / DEF). Unused inputs are declared but float.
     ports = ["VGND", "VDPWR", "clk", "ena", "rst_n"]
     for b in ("ui_in", "uio_in", "uio_out", "uio_oe", "uo_out"):
         ports += [f"{b}[{i}]" for i in range(8)]
@@ -36,14 +36,18 @@ def main(out):
     s.append(f"Mbn ua[0] {osc} VGND VGND nfet_03v3 W={W} L={L}")
     # 8-stage toggle-DFF ripple divider clocked by ua[0] (the buffered node the clock taps),
     # reset by rst_n. Stage j (/2^(j+1)) -> uo_out[j]  (LSB-first: uo_out[0]=/2 .. uo_out[7]=/256).
+    # Port orders follow the PDK subckts:
+    #   dffrnq_1: D RN CLK Q VDD VNW VPW VSS;  inv_2: I ZN VDD VNW VPW VSS
+    sc = "gf180mcu_fd_sc_mcu7t5v0__"
     prev = "ua[0]"
     for i in range(8):
-        q = f"uo_out[{i}]"
-        qb = f"qb{i}"
-        s.append(f"Xdff{i} {prev} {qb} rst_n {q} VDPWR VGND VDPWR VGND "
-                 f"gf180mcu_fd_sc_mcu7t5v0__dffrnq_1")
-        s.append(f"Xinv{i} {q} {qb} VDPWR VGND VDPWR VGND gf180mcu_fd_sc_mcu7t5v0__inv_2")
+        q, qb = f"uo_out[{i}]", f"qb{i}"
+        s.append(f"Xdff{i} {qb} rst_n {prev} {q} VDPWR VDPWR VGND VGND {sc}dffrnq_1")
+        s.append(f"Xinv{i} {q} {qb} VDPWR VDPWR VGND VGND {sc}inv_2")
         prev = q
+    # unused outputs tied low: extract_lvs.tcl keeps each as a 0-ohm resistor to the net it is on
+    for b in ("uio_out", "uio_oe"):
+        s += [f"R{b}{i} VGND {b}[{i}] 0" for i in range(8)]
     s.append(".ends")
     open(out, "w").write("\n".join(s) + "\n")
     print(f"wrote {out}")

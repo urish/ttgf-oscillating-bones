@@ -148,17 +148,15 @@ points.
 ## LVS (`make lvs`)
 
 `scripts/run_lvs.sh` extracts the layout with magic and runs **netgen** against an intended
-structural source netlist (`scripts/gen_lvs_source.py`). netgen reports matching **device counts
-(60 = 60)** and matching **net counts (329 = 329)**, and the device classes are equivalent
-(`nfet_03v3 (22)`, `pfet_03v3 (22)`, 8× `dffrnq_1`, 8× `inv_2`) — 21 ring inverters + the `ua[0]`
-buffer give the 22 nfet/22 pfet, and the 8-stage divider gives the 8 DFF + 8 inverter toggles. The
-residual "top-level pin matching" note is netgen reconciling the **black-boxed std-cell pins**
-against the flattened layout, plus the unused outputs `uio_out[7:0]`/`uio_oe[7:0]` which are **tied
-to VGND** in the layout (so they collapse into the VGND net rather than presenting as 16 distinct
-pins) — not a connectivity error. Treat this as a strong **device- and net-count cross-check**; a
-fully signed-off LVS would flatten
-the std-cell subckts on both sides. The authoritative functional check is the un-forced post-layout
-simulation.
+structural source netlist (`scripts/gen_lvs_source.py`). Transistors are compared as primitive
+devices on both sides, so their W/L are checked, and the PDK std-cell netlist is included so the
+cells compare by pin name. The unused outputs `uio_out[7:0]`/`uio_oe[7:0]` are tied to VGND in the
+layout; the extraction keeps each tie as a 0-ohm resistor and the source declares the same ties, so
+a tie to the wrong rail fails. Result: **circuits match uniquely** (76 = 76 devices:
+`nfet_03v3 (22)`, `pfet_03v3 (22)`, 8× `dffrnq_1`, 8× `inv_2`, 16 ties): 21 ring inverters + the
+`ua[0]` buffer give the 22 nfet/22 pfet, and the 8-stage divider gives the 8 DFF + 8 inverter
+toggles. `make lvs` fails on any mismatch, including W/L property errors (which netgen's final line
+does not report).
 
 **Well/body connectivity — verified, nothing floats.** Every pfet body ties to VDPWR through the
 skull inverter's n-well tap (preserved by the pSD-based implant regeneration above), the nfet

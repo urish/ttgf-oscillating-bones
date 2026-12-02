@@ -19,7 +19,7 @@ make drc_klayout  # AUTHORITATIVE KLayout FEOL/BEOL/conn sign-off DRC — 0 real
 make drc          # magic DRC (weaker quick check: no off-grid / exact-cut / slot checks)
 make sim          # post-layout ngspice: ring frequency + /2../256 divider
 make plot         # regenerate docs/layout_sim.png (waveforms)
-make lvs          # netgen device/net cross-check
+make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on any mismatch
 ```
 
 The authoritative gate (also run in CI) is the Tiny Tapeout precheck:
