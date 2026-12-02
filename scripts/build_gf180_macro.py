@@ -153,7 +153,7 @@ def add_ua_buffer(lib, top, pins, osc_xy):
     """Place a SkullFET inverter as the ua[0] output buffer in the clear bottom strip and wire it:
     ring OSC -> A; Y -> ua[0] pin (which the divider clock also taps). Powered from the left
     stripes along the bottom edge. A 3.3V SkullFET (same device as the ring) decouples the ring
-    from any external load on ua[0]."""
+    from any external load on ua[0]. Returns the point where the divider's clock route starts."""
     buf = gdstk.read_gds(SKULL_BUFFER_GDS).cells[0]
     lib.add(buf)
     BX, BY = 300.0, 15.0
@@ -176,6 +176,7 @@ def add_ua_buffer(lib, top, pins, osc_xy):
     VGND_X, VDPWR_X = VGND_SX + STRIPE_W / 2, VDPWR_SX + STRIPE_W / 2
     _wire(top, [vg, (VGND_X, vg[1])], w=1.0, layer=M3); via_m4_m3(top, VGND_X, vg[1])
     _wire(top, [vd, (VDPWR_X, vd[1])], w=1.0, layer=M3); via_m4_m3(top, VDPWR_X, vd[1])
+    return (ua0_cx, 0.5)
 
 
 def tie_unused_low(top, pins, H):
@@ -199,14 +200,14 @@ def tie_unused_low(top, pins, H):
         _wire(top, [(x, y_pin), (x, yr)], w=0.4, layer=M4)
 
 
-def add_divider(lib, top, pins, cx, cy, H, osc_xy):
+def add_divider(lib, top, pins, cx, cy, H, clk_tap):
     """Place the N-stage /2../256 std-cell ripple divider in the top strip and wire it up.
 
     The row is built /2-leftmost but placed MIRRORED, so /2 ends up rightmost (next to uo_out[0])
     and /256 leftmost. Mapping is LSB-first: stage j (DIV2^(j+1)) -> uo_out[j] (uo_out[0]=/2 ..
     uo_out[N-1]=/256). The stage order now matches the pin order, so the output routes DON'T cross,
-    and CLK lands on the right next to ua[0] (short clock route). M3 = horizontal tracks (unique
-    y), M4 = vertical risers (unique x).
+    and CLK lands on the right, next to the clock route's riser (clk_tap). M3 = horizontal tracks
+    (unique y), M4 = vertical risers (unique x).
     """
     pdk_root = os.environ.get("PDK_ROOT", "")
     divcell, dp, std_cells = BD.build_divider(BD.STD_GDS_DEFAULT, pdk_root)
@@ -261,13 +262,12 @@ def add_divider(lib, top, pins, cx, cy, H, osc_xy):
     t_clk = DY0 - 3.0                                    # 297 (channel below the row, next to CLK)
     t_rn = DY0 - 5.0                                     # 295 (same channel, clear of t_clk)
 
-    # --- clock: ua[0] (buffered OSC) up the FREE right edge straight to CLK. The mirror put CLK on
-    #     the rightmost stage (just below the row, next to ua[0]), so the riser jogs across in the
-    #     bottom channel and lands directly -- no excursion above the row. ---
-    ua0r = next(r for (n, d, r) in pins if n == "ua[0]")
-    tapx = (ua0r[0] + ua0r[2]) / 2
+    # --- clock: the buffered OSC node up the FREE right edge straight to CLK. The mirror put CLK on
+    #     the rightmost stage (just below the row), so the riser jogs across in the bottom channel
+    #     and lands directly -- no excursion above the row. ---
+    tapx, tapy = clk_tap
     ck = P("CLK")
-    _wire(top, [(tapx, 0.5), (tapx, t_clk)], w=0.4, layer=M4)
+    _wire(top, [(tapx, tapy), (tapx, t_clk)], w=0.4, layer=M4)
     mvia(tapx, t_clk); _wire(top, [(tapx, t_clk), (ck[0], t_clk)], w=0.4, layer=M3)
     # CLK is only ~1um above the track in the clear channel — finish the short hop on M3, no M4 bounce
     _wire(top, [(ck[0], t_clk), (ck[0], ck[1])], w=0.4, layer=M3)
@@ -402,16 +402,11 @@ def build(ring_gds, def_path, out_gds):
     # whose output feeds ua[0] (and, via the ua[0] pin, the divider clock). The buffer isolates
     # the ring from any external load on ua[0] -- a few pF directly on the OSC node otherwise drops
     # the ring frequency 25-60% (see DESIGN.md). The ring only sees the buffer's gate.
-    osc_xy = None
-    for lb in ring.labels:
-        if lb.text == "OSC":
-            osc_xy = (lb.origin[0] + cx, lb.origin[1] + cy)
-    if osc_xy:
-        add_ua_buffer(lib, top, pins, osc_xy)
+    osc_xy = next((lb.origin[0] + cx, lb.origin[1] + cy) for lb in ring.labels if lb.text == "OSC")
+    clk_tap = add_ua_buffer(lib, top, pins, osc_xy)
 
-    # === osc_out + 8-bit /2../256 divider (uo_out[0..7]) ===
-    if osc_xy:
-        add_divider(lib, top, pins, cx, cy, H, osc_xy)
+    # === 8-bit /2../256 divider (uo_out[0..7]) ===
+    add_divider(lib, top, pins, cx, cy, H, clk_tap)
 
     # tie unused output pins (uio_out[0..7], uio_oe[0..7]) low
     tie_unused_low(top, pins, H)
