@@ -1,6 +1,6 @@
 # 3D Render of Oscillating Bones
 
-Creates a 3D render of the GDS file of the Oscillating Bones project, using the Mitsuba renderer.
+Creates a 3D render of the gf180mcuD GDS file of the Oscillating Bones project, using the Mitsuba renderer.
 
 The code is based on [Maximo Balestrini](https://github.com/mbalestrini)'s [GDS2Obj project](https://github.com/mbalestrini/GDS2Obj) and his prelinimary work on 3D rendering of Tiny Tapeout projects.
 
@@ -14,7 +14,7 @@ make
 If your system does not have CUDA, you can use the CPU renderer by running:
 
 ```sh
-make variant=llvm_ad_rgb
+make VARIANT=llvm_ad_rgb
 ```
 
 This will create a file called `oscillating_bones_2048.png` with the 3D render of the project.
@@ -26,3 +26,6 @@ make SAMPLES_PER_PIXEL=16
 ```
 
 When the render is complete, you can view the image by opening the `oscillating_bones_16.png` file.
+
+`make social` renders the same view at 1280x640 (GitHub's social preview size) into
+`social_preview_<samples>.png`.
