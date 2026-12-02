@@ -3,17 +3,15 @@ project:
   title:        "Oscillating Bones"      # Project title
   author:       "Uri Shaked"      # Your name
   discord:      "urish"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "A stylish SkullFET ring oscillator (~120 MHz) with an 8-bit /2../256 divider"      # One line description of what your project does
-  language:     "Analog" # other examples include Verilog, Amaranth, VHDL, etc
+  description:  "A stylish SkullFET ring oscillator (~120 MHz) with an 8-bit /2../256 divider, digital outputs only"      # One line description of what your project does
+  language:     "Custom GDS" # hand-drawn transistor-level layout; digital pins only
   clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
 
-  # How many tiles your design occupies? A single tile is about 167x108 uM.
-  tiles: "1x2"          # Valid values for analog projects: 1x2, 2x2, 3x2, 4x2
+  # How many tiles your design occupies? A single tile is about 340x160 uM.
+  tiles: "1x2"          # the 261x261 um skull ring needs the 1x2 tile
 
-  # How many analog pins does your project use?
-  analog_pins: 1        # Valid values: 0 to 6
-  uses_vapwr: false     # Set to true to request the second analog supply (VAPWR). The ring
-                        # runs directly on the 3.3V core (VDPWR), so no second supply needed.
+  # No analog pins: every output is a digital uo_out pin (see DESIGN.md for why).
+  analog_pins: 0
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
   top_module:  "tt_um_oscillating_bones"
@@ -55,7 +53,7 @@ pinout:
   uio[7]: ""
 
   # Analog pins - make sure to also set "analog_pins" above, else the pins won't be connected
-  ua[0]: "osc_out"
+  ua[0]: ""
   ua[1]: ""
   ua[2]: ""
   ua[3]: ""

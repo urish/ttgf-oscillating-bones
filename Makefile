@@ -9,7 +9,7 @@ RING_GDS   := gds/ring_gf180.gds
 TARGET_GDS := gds/$(MACRO).gds
 TARGET_LEF := lef/$(MACRO).lef
 SPICE      := spice/$(MACRO).spice
-DEF        := def/tt_analog_1x2.def
+DEF        := def/tt_block_1x2_pgvdd.def
 
 PDK := gf180mcuD
 MAGIC_RC := $(PDK_ROOT)/$(PDK)/libs.tech/magic/$(PDK).magicrc
@@ -19,7 +19,7 @@ all: $(TARGET_GDS) $(TARGET_LEF)
 .PHONY: all
 
 # Assemble the full macro (GDS + LEF) from the committed gf180 ring: DEF frame + pins + power
-# stripes + placed ring + std-cell /2/4/8 divider.
+# stripes + placed ring + clock buffer + std-cell /2../256 divider.
 $(TARGET_GDS) $(TARGET_LEF): $(RING_GDS) gds/skull_buffer.gds scripts/build_gf180_macro.py scripts/build_divider.py $(DEF)
 	python3 scripts/build_gf180_macro.py $(RING_GDS) $(DEF) $(TARGET_GDS)
 
@@ -41,8 +41,8 @@ spice/pdk_lib.spice:
 	echo ".include $(PDK_ROOT)/$(PDK)/libs.tech/ngspice/design.ngspice" > $@
 	echo ".lib $(PDK_ROOT)/$(PDK)/libs.tech/ngspice/sm141064.ngspice typical" >> $@
 
-# Post-layout simulation: extract + ngspice with loads on every uo_out pin and on ua[0]
-# (CORNER=typical|ss|ff, TEMP, VDD, TSTOP_NS, UO_LOAD, UA_LOAD; see scripts/sim_ring.sh).
+# Post-layout simulation: extract + ngspice with a load on every uo_out pin
+# (CORNER=typical|ss|ff, TEMP, VDD, TSTOP_NS, UO_LOAD; see scripts/sim_ring.sh).
 sim: $(TARGET_GDS)
 	bash scripts/sim_ring.sh
 .PHONY: sim

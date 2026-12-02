@@ -3,7 +3,8 @@
 # Oscillating Bones for Tiny Tapeout (gf180mcu)
 
 A stylish ring oscillator built from skull-shaped **SkullFET** transistors — the **gf180mcu**
-(GlobalFoundries 180nm) port of the design, for the ttgf0p3 experimental shuttle.
+(GlobalFoundries 180nm) port of the design, for the ttgf26c shuttle. Digital pins only: the divider
+taps on `uo_out[0..7]` (the ttgf0p3 version's analog output is gone; see `DESIGN.md`).
 
 - [Read the documentation for project](docs/info.md)
 
@@ -16,13 +17,14 @@ assembled from it by a pure-Python pipeline (no interactive layout needed):
 make all          # assemble the macro (GDS + LEF) from gds/ring_gf180.gds
 make drc_klayout  # KLayout FEOL/BEOL/conn sign-off DRC (0 real violations)
 make drc          # magic DRC (weaker quick check — no off-grid / exact-cut / slot)
-make sim          # post-layout ngspice: ring + 8-bit /2../256 divider, loaded uo_out + ua[0]
+make sim          # post-layout ngspice: ring + 8-bit /2../256 divider, loaded uo_out
 make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on any mismatch
 ```
 
 - `scripts/build_gf180_macro.py` — assembles the full `tt_um_oscillating_bones` macro from the
-  TT analog DEF frame (pins + power stripes) with the skull ring placed in the centre and a gf180
-  std-cell 8-bit /2../256 divider (`scripts/build_divider.py`), and emits the matching LEF.
+  TT digital 1x2 DEF frame (pins + power stripes) with the skull ring placed in the centre, a
+  SkullFET clock buffer and a gf180 std-cell 8-bit /2../256 divider (`scripts/build_divider.py`),
+  and emits the matching LEF.
 - `scripts/render_layout.py` — renders the GDS to a PNG.
 - `scripts/sanitize_gf180.py` — grid-snap + exact-cut + implant-merge sign-off pass for an
   already-remapped gf180 cell; used to produce `gds/skull_buffer.gds` from the hand-built
@@ -45,10 +47,6 @@ toolchain.
 Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital designs manufactured on a real chip.
 
 To learn more and get started, visit https://tinytapeout.com.
-
-## Analog projects
-
-For specifications and instructions, see the [analog specs page](https://tinytapeout.com/specs/analog/).
 
 ## Resources
 

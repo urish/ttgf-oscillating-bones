@@ -1,15 +1,16 @@
 # AGENTS.md
 
-Operational guide for working on **Oscillating Bones** — a gf180mcuD analog Tiny Tapeout project.
+Operational guide for working on **Oscillating Bones**, a gf180mcuD custom-GDS Tiny Tapeout
+project (digital pins only, no analog pins).
 For *why* the layout is the way it is (device recipe, gotchas, design rationale), see
 [`DESIGN.md`](DESIGN.md).
 
 ## What this is
 
-A hand-drawn **custom-GDS** analog macro: a 21-stage SkullFET ring oscillator (~120 MHz) → a
-SkullFET inverter buffering the raw oscillation onto `ua[0]` (`osc_out`), plus an 8-bit std-cell
-ripple divider on `uo_out[0..7]` (= /2 .. /256, LSB-first). The real circuit is the **committed
-GDS**, assembled by Python; `src/project.v` is only the black-box pin interface.
+A hand-drawn **custom-GDS** macro: a 21-stage SkullFET ring oscillator (~120 MHz) -> a SkullFET
+inverter buffering it onto an internal clock net -> an 8-bit std-cell ripple divider whose stages
+drive `uo_out[0..7]` (= /2 .. /256, LSB-first) through `buf_2` cells. The real circuit is the
+**committed GDS**, assembled by Python; `src/project.v` is only the black-box pin interface.
 
 ## Build & verify
 
@@ -17,14 +18,14 @@ GDS**, assembled by Python; `src/project.v` is only the black-box pin interface.
 make all          # assemble gds/ + lef/ from gds/ring_gf180.gds (the committed artwork)
 make drc_klayout  # AUTHORITATIVE KLayout FEOL/BEOL/conn sign-off DRC — 0 real violations
 make drc          # magic DRC (weaker quick check: no off-grid / exact-cut / slot checks)
-make sim          # post-layout ngspice, loads on uo_out and ua[0] (CORNER, TEMP, VDD)
+make sim          # post-layout ngspice, 0.5 pF on each uo_out (CORNER, TEMP, VDD)
 make plot         # regenerate docs/layout_sim.png (waveforms)
 make lvs          # netgen LVS incl. transistor W/L and the tie-offs; fails on any mismatch
 ```
 
 The authoritative gate (also run in CI) is the Tiny Tapeout precheck:
 `tt-support-tools/precheck/precheck.py` structural checks (boundary / layer / power-pin / analog-pin
-/ pin) + the KLayout DRC decks. **After any layout change, re-run `make drc_klayout` (0 real
+/ pin, against the digital `tt_block_1x2_pgvdd.def`) + the KLayout DRC decks. **After any layout change, re-run `make drc_klayout` (0 real
 violations — only the 7 die-level density rules may remain), `make sim`, and the precheck**, and
 confirm nothing floats (see rules below). (`make drc` / magic DRC is a useful quick local check but
 is weaker — it does not verify the 5 nm grid, exact cut sizes, or metal slotting, which is exactly
@@ -49,7 +50,7 @@ the class of bug that hid behind a clean magic DRC once already.)
   grid/cut-sanitized via `scripts/sanitize_gf180.py`. It stays **centred at origin** — the macro's
   `BUF_*` pin offsets in `build_gf180_macro.py` depend on that frame, so don't re-centre it.
 - `scripts/build_gf180_macro.py`: assembles the macro: DEF frame + Metal4 pins + left-edge power
-  stripes + placed ring + `add_ua_buffer` (ua[0] buffer) + `add_divider` (8-bit divider); emits the LEF.
+  stripes + placed ring + `add_clock_buffer` (clock buffer) + `add_divider` (8-bit divider); emits the LEF.
 - `scripts/build_divider.py`: the std-cell divider row (`dffrnq_1` + `inv_2` toggle + `buf_2`
   output per stage, with `filltie`/`endcap` for the well taps).
 - helpers: `scripts/{remap_to_gf180,sanitize_gf180,render_layout,plot_wave,gen_lvs_source}.py`,
@@ -62,16 +63,20 @@ the class of bug that hid behind a clean magic DRC once already.)
   breaks the sim instead of being masked. (A force-tie once hid a disconnected divider VDD rail and
   floating n-wells.) After a layout change, the raw extraction must contain **no** `.VDD/.VSS/.VNW/
   .VPW` or floating `w_*` well nets.
-- **Routing discipline** (`add_divider`, `add_ua_buffer`): Metal3 = horizontal tracks (unique y per
+- **No node that drives a pin may be part of the oscillator or the counter.** The ttgf0p3 version
+  clocked the divider from the node that drove `ua[0]`; the pad load collapsed it and the divider
+  never ran on silicon (DESIGN.md). Pins are driven only by the `buf_2` outputs; keep a load on every
+  `uo_out` in simulation.
+- **Routing discipline** (`add_divider`, `add_clock_buffer`): Metal3 = horizontal tracks (unique y per
   net), Metal4 = vertical risers (unique x). Different-net M3×M4 crossings can't short — keep it so.
   The divider is horizontally mirrored so the ÷2..÷256 stages line up with the pin order: the eight
   output taps fan straight down without crossing, and the clock rises up the free **right** edge from
-  the buffered `ua[0]` node (no left-edge detour, no Metal3 dip).
+  the clock buffer's output (no left-edge detour, no Metal3 dip).
 - **Implant polarity follows the original p-select (pSD), not Nwell membership** (`regen_implants`
   in `remap_to_gf180.py`): keying off Nwell buries the n+ n-well taps and floats the pfet bodies.
 - **Both power stripes sit on the LEFT edge** (VGND leftmost, VDPWR just inside), spanning ~97 % of
-  die height (analog power pins must span > 90 %).
+  die height; the chip's Metal5 power straps connect to them.
 - `gds/ring_gf180.gds` and `gds/skull_buffer.gds` are **committed build inputs** — `make clean` must
   not delete them.
-- Keep the pin tables in `docs/info.md`, `info.yaml` and `src/project.v` in sync: `ua[0]=osc_out`;
-  `uo_out[0..7] = osc_div_2 .. osc_div_256` (LSB-first).
+- Keep the pin tables in `docs/info.md`, `info.yaml` and `src/project.v` in sync:
+  `uo_out[0..7] = osc_div_2 .. osc_div_256` (LSB-first); no `ua` pins.
