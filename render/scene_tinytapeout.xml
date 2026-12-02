@@ -35,13 +35,14 @@
     <sensor type="thinlens">
         <float name="near_clip" value="1e-10" />
         <float name="far_clip" value="1e10" />
-        <float name="fov" value="100" />
+        <float name="fov" value="52" />
         <transform name="to_world">
-            <lookat origin="80, 40, 60" target="80, 80, 10" up="0, 1, 0" />
+            <!-- low three-quarter view of the whole 1x2 macro: the ring and the buffer column -->
+            <lookat origin="200, -185, 300" target="188, 140, 0" up="0, 1, 0" />
         </transform>
         <!-- Focus on the target -->
-        <float name="focus_distance" value="90" />
-        <float name="aperture_radius" value="0.85" />
+        <float name="focus_distance" value="450" />
+        <float name="aperture_radius" value="1.0" />
         <!-- film -->
         <film type="hdrfilm">
             <string name="pixel_format" value="rgba" />
@@ -91,15 +92,6 @@
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
-        <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_diff.obj" />
-            <boolean name="face_normals" value="true" />
-            <bsdf type="roughconductor">
-                <string name="material" value="a-C" />
-            </bsdf>
-        </shape>
-
         <shape type="obj">
             <string name="filename" value="../gds/tt_um_oscillating_bones.gds_nwell.obj" />
             <boolean name="face_normals" value="true" />
@@ -107,7 +99,13 @@
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
+        <shape type="obj">
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_comp.obj" />
+            <boolean name="face_normals" value="true" />
+            <bsdf type="roughconductor">
+                <string name="material" value="a-C" />
+            </bsdf>
+        </shape>
         <shape type="obj">
             <string name="filename" value="../gds/tt_um_oscillating_bones.gds_poly.obj" />
             <boolean name="face_normals" value="true" />
@@ -115,48 +113,34 @@
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
         <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_li1.obj" />
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_contact.obj" />
+            <boolean name="face_normals" value="true" />
+            <bsdf type="roughconductor">
+                <string name="material" value="a-C" />
+            </bsdf>
+        </shape>
+        <shape type="obj">
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_metal1.obj" />
             <boolean name="face_normals" value="true" />
             <bsdf type="roughconductor">
                 <string name="material" value="Au" />
             </bsdf>
         </shape>
-
         <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_licon.obj" />
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_via1.obj" />
             <boolean name="face_normals" value="true" />
             <bsdf type="roughconductor">
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
         <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_met1.obj" />
-            <boolean name="face_normals" value="true" />
-            <bsdf type="roughconductor">
-                <string name="material" value="a-C" />
-            </bsdf>
-        </shape>
-
-        <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_via.obj" />
-            <boolean name="face_normals" value="true" />
-            <bsdf type="roughconductor">
-                <string name="material" value="a-C" />
-            </bsdf>
-        </shape>
-
-
-        <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_met2.obj" />
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_metal2.obj" />
             <boolean name="face_normals" value="true" />
             <bsdf type="roughconductor">
                 <string name="material" value="Au" />
             </bsdf>
         </shape>
-
         <shape type="obj">
             <string name="filename" value="../gds/tt_um_oscillating_bones.gds_via2.obj" />
             <boolean name="face_normals" value="true" />
@@ -164,15 +148,13 @@
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
         <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_met3.obj" />
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_metal3.obj" />
             <boolean name="face_normals" value="true" />
             <bsdf type="roughconductor">
-                <string name="material" value="a-C" />
+                <string name="material" value="Au" />
             </bsdf>
         </shape>
-
         <shape type="obj">
             <string name="filename" value="../gds/tt_um_oscillating_bones.gds_via3.obj" />
             <boolean name="face_normals" value="true" />
@@ -180,9 +162,8 @@
                 <string name="material" value="a-C" />
             </bsdf>
         </shape>
-
         <shape type="obj">
-            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_met4.obj" />
+            <string name="filename" value="../gds/tt_um_oscillating_bones.gds_metal4.obj" />
             <boolean name="face_normals" value="true" />
             <bsdf type="roughconductor">
                 <string name="material" value="Au" />

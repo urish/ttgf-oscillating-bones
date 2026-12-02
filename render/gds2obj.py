@@ -32,52 +32,20 @@ gdsii_file_path = sys.argv[1]
 
 # choose which GDSII layers to use
 
-layerstack = {    
-    (235,4): {'name':'substrate', 'zmin':-2, 'zmax':0, 'color':[ 0.2, 0.2, 0.2, 1.0]},
-    (64,20): {'name':'nwell', 'zmin':-0.5, 'zmax':0.01, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-    # (65,44): {'name':'tap', 'zmin':0, 'zmax':0.1, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-    (65,20): {'name':'diff', 'zmin':-0.12, 'zmax':0.02, 'color':[ 0.9, 0.9, 0.9, 1.0]},    
-    (66,20): {'name':'poly', 'zmin':0, 'zmax':0.18, 'color':[ 0.75, 0.35, 0.46, 1.0]},    
-    (66,44): {'name':'licon', 'zmin':0, 'zmax':0.936, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (67,20): {'name':'li1', 'zmin':0.936, 'zmax':1.136, 'color':[ 1.0, 0.81, 0.55, 1.0]},    
-    (67,44): {'name':'mcon', 'zmin':1.011, 'zmax':1.376, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (68,20): {'name':'met1', 'zmin':1.376, 'zmax':1.736, 'color':[ 0.16, 0.38, 0.83, 1.0]},    
-    (68,44): {'name':'via', 'zmin':1.736,'zmax':2, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (69,20): {'name':'met2', 'zmin':2, 'zmax':2.36, 'color':[ 0.65, 0.75, 0.9, 1.0]},    
-    (69,44): {'name':'via2', 'zmin':2.36, 'zmax':2.786, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (70,20): {'name':'met3', 'zmin':2.786, 'zmax':3.631, 'color':[ 0.2, 0.62, 0.86, 1.0]},    
-    (70,44): {'name':'via3', 'zmin':3.631, 'zmax':4.0211, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (71,20): {'name':'met4', 'zmin':4.0211, 'zmax':4.8661, 'color':[ 0.15, 0.11, 0.38, 1.0]},    
-    (71,44): {'name':'via4', 'zmin':4.8661, 'zmax':5.371, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-    (72,20): {'name':'met5', 'zmin':5.371, 'zmax':6.6311, 'color':[ 0.4, 0.4, 0.4, 1.0]},
-    # (83,44): { 'zmin':0, 'zmax':0.1, 'name':'text'},
+layerstack = {
+    (0,0):  {'name':'substrate', 'zmin':-2, 'zmax':0, 'color':[ 0.2, 0.2, 0.2, 1.0]},  # PR_bndry
+    (21,0): {'name':'nwell', 'zmin':-0.5, 'zmax':0.01, 'color':[ 0.4, 0.4, 0.4, 1.0]},
+    (22,0): {'name':'comp', 'zmin':-0.12, 'zmax':0.02, 'color':[ 0.9, 0.9, 0.9, 1.0]},
+    (30,0): {'name':'poly', 'zmin':0, 'zmax':0.2, 'color':[ 0.75, 0.35, 0.46, 1.0]},
+    (33,0): {'name':'contact', 'zmin':0, 'zmax':0.6, 'color':[ 0.2, 0.2, 0.2, 1.0]},
+    (34,0): {'name':'metal1', 'zmin':0.6, 'zmax':0.9, 'color':[ 0.16, 0.38, 0.83, 1.0]},
+    (35,0): {'name':'via1', 'zmin':0.9, 'zmax':1.3, 'color':[ 0.2, 0.2, 0.2, 1.0]},
+    (36,0): {'name':'metal2', 'zmin':1.3, 'zmax':1.6, 'color':[ 0.65, 0.75, 0.9, 1.0]},
+    (38,0): {'name':'via2', 'zmin':1.6, 'zmax':2.0, 'color':[ 0.2, 0.2, 0.2, 1.0]},
+    (42,0): {'name':'metal3', 'zmin':2.0, 'zmax':2.3, 'color':[ 0.2, 0.62, 0.86, 1.0]},
+    (40,0): {'name':'via3', 'zmin':2.3, 'zmax':2.7, 'color':[ 0.2, 0.2, 0.2, 1.0]},
+    (46,0): {'name':'metal4', 'zmin':2.7, 'zmax':3.6, 'color':[ 0.15, 0.11, 0.38, 1.0]},
 }
-
-# layerstack = {    
-#     (235,4): {'name':'substrate', 'zmin':-1, 'zmax':0, 'color':[ 0.2, 0.2, 0.2, 1.0]},
-#     # (64,20): {'name':'nwell', 'zmin':0, 'zmax':0.1, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     # (65,44): {'name':'tap', 'zmin':0, 'zmax':0.1, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     (65,20): {'name':'diff', 'zmin':-0.12, 'zmax':0.01, 'color':[ 0.9, 0.9, 0.9, 1.0]},    
-#     (66,20): {'name':'poly', 'zmin':0, 'zmax':0.18, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     (66,44): {'name':'licon', 'zmin':0, 'zmax':0.936, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     (67,20): {'name':'li1', 'zmin':0.936, 'zmax':1.136, 'color':[ 0.9, 0.9, 0.9, 1.0]},    
-#     (67,44): {'name':'mcon', 'zmin':1.011, 'zmax':1.376, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-#     (68,20): {'name':'met1', 'zmin':1.376, 'zmax':1.736, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     (68,44): {'name':'via', 'zmin':1.736,'zmax':2, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-#     (69,20): {'name':'met2', 'zmin':2, 'zmax':2.36, 'color':[ 0.9, 0.9, 0.9, 1.0]},    
-#     (69,44): {'name':'via2', 'zmin':2.36, 'zmax':2.786, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-#     (70,20): {'name':'met3', 'zmin':2.786, 'zmax':3.631, 'color':[ 0.4, 0.4, 0.4, 1.0]},    
-#     (70,44): {'name':'via3', 'zmin':3.631, 'zmax':4.0211, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-#     (71,20): {'name':'met4', 'zmin':4.0211, 'zmax':4.8661, 'color':[ 0.9, 0.9, 0.9, 1.0]},    
-#     (71,44): {'name':'via4', 'zmin':4.8661, 'zmax':5.371, 'color':[ 0.2, 0.2, 0.2, 1.0]},    
-#     (72,20): {'name':'met5', 'zmin':5.371, 'zmax':6.6311, 'color':[ 0.4, 0.4, 0.4, 1.0]},
-#     # (83,44): { 'zmin':0, 'zmax':0.1, 'name':'text'},
-# }
-
-
-
-
-
 
 
 ########## INPUT ##############################################################
@@ -131,14 +99,11 @@ for cell in gdsii.top_level(): # loop through cells to read paths and polygons
     print ("\tpolygons loop. total polygons:" , len(cell.polygons))
     # loop through polygons (and boxes) in cell
     for polygon in cell.polygons:
-        lnum = (polygon.layers[0],polygon.datatypes[0]) # same as before...
-
-        if not lnum in layerstack.keys():
-            continue
-
-        layers[lnum] = [] if not lnum in layers else layers[lnum]
-        for poly in polygon.polygons:
-            layers[lnum].append((poly, None, False))
+        # a flattened PolygonSet can hold polygons on several layers: use each one's own layer
+        for poly, l, d in zip(polygon.polygons, polygon.layers, polygon.datatypes):
+            lnum = (l, d)
+            if lnum in layerstack:
+                layers.setdefault(lnum, []).append((poly, None, False))
 
 
     
@@ -187,6 +152,10 @@ for cell in gdsii.top_level(): # loop through cells to read paths and polygons
         # loop through polygons in layer
         for index, (polygon, _, _) in enumerate(polygons):
 
+            # drop repeated consecutive vertices: zero-length edges give NaN normals and crash
+            # the triangle library
+            keep = np.linalg.norm(polygon - np.roll(polygon, -1, axis=0), axis=1) > 1e-9
+            polygon = polygon[keep]
             num_polygon_points = len(polygon)
 
             # determine whether polygon points are CW or CCW
